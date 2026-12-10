@@ -254,7 +254,7 @@ describe('InterviewOverlay', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /截图/ }))
     await waitFor(() => expect(apiMock.captureFullScreen).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getByRole('button', { name: '选择测试区域' }))
+    fireEvent.click(await screen.findByRole('button', { name: '选择测试区域' }))
     fireEvent.click(screen.getByRole('button', { name: '发送统一提问' }))
     await waitFor(() => expect(apiMock.runCustomTask).toHaveBeenNthCalledWith(
       1,
@@ -344,7 +344,7 @@ describe('InterviewOverlay', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /截图/ }))
     await waitFor(() => expect(apiMock.captureFullScreen).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getByRole('button', { name: '选择测试区域' }))
+    fireEvent.click(await screen.findByRole('button', { name: '选择测试区域' }))
     fireEvent.click(screen.getByRole('button', { name: '发送统一提问' }))
 
     await waitFor(() => expect(apiMock.runCustomTask).toHaveBeenCalledWith(

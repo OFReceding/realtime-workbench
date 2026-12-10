@@ -275,6 +275,9 @@ async def api_custom_task(body: CustomTaskRequest):
         body.images,
         body.system_prompt_override,
     )
+    if not accepted:
+        raise HTTPException(429, "自定义任务队列繁忙，请稍后重试")
+    return {"ok": True, "job_id": job_id}
 
 
 @router.get("/prompt-defaults")
@@ -305,9 +308,6 @@ async def api_prompt_defaults():
         "meeting": _SYSTEM_PROMPT,
         "custom": _SYSTEM_PROMPT,
     }
-    if not accepted:
-        raise HTTPException(429, "自定义任务队列繁忙，请稍后重试")
-    return {"ok": True, "job_id": job_id}
 
 
 @router.get("/local-translation/status")

@@ -70,6 +70,44 @@ def test_api_ask_returns_error_when_no_answer_model_available(monkeypatch: pytes
     assert "模型" in str(exc_info.value.detail)
 
 
+def test_api_custom_task_returns_job_id(monkeypatch: pytest.MonkeyPatch):
+    submitted = []
+
+    def fake_submit(*args):
+        submitted.append(args)
+        return "job-test", True
+
+    monkeypatch.setattr(assist_routes, "submit_custom_task", fake_submit)
+    body = assist_routes.CustomTaskRequest(
+        instruction="总结当前会议",
+        context="[会议 1] 我们先确认接口范围。",
+    )
+
+    result = asyncio.run(assist_routes.api_custom_task(body))
+
+    assert result == {"ok": True, "job_id": "job-test"}
+    assert len(submitted) == 1
+    assert submitted[0][0] == "总结当前会议"
+    assert submitted[0][1] == "[会议 1] 我们先确认接口范围。"
+
+
+def test_api_custom_task_rejects_full_queue(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(
+        assist_routes,
+        "submit_custom_task",
+        lambda *args: ("", False),
+    )
+    body = assist_routes.CustomTaskRequest(
+        instruction="总结当前会议",
+        context="[会议 1] 我们先确认接口范围。",
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(assist_routes.api_custom_task(body))
+
+    assert exc_info.value.status_code == 429
+
+
 def test_api_ask_from_server_screens_submits_multi_image_task(monkeypatch: pytest.MonkeyPatch):
     submitted = []
     cancel_calls = []
