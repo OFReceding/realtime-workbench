@@ -23,32 +23,21 @@ test.describe('app shell', () => {
     await expect(page.getByText('STT 就绪')).toBeVisible({ timeout: 5000 })
   })
 
-  test('module tabs switch between assist / review / knowledge / resume / job-tracker', async ({ page }) => {
+  test('module tabs switch between realtime assist and resume optimizer', async ({ page }) => {
     await page.goto('/')
 
     const assistTab = page.getByRole('tab', { name: '实时辅助' })
-    const reviewTab = page.getByRole('tab', { name: '面试复盘' })
-    const knowledgeTab = page.getByRole('tab', { name: '能力分析' })
     const resumeTab = page.getByRole('tab', { name: '简历优化' })
-    const jobTab = page.getByRole('tab', { name: /求职看板/ })
 
     await expect(assistTab).toHaveAttribute('aria-selected', 'true')
-
-    await reviewTab.click()
-    await expect(reviewTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('heading', { name: '已完成', exact: true })).toBeVisible({ timeout: 8000 })
-
-    await knowledgeTab.click()
-    await expect(knowledgeTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByText('薄弱点排名')).toBeVisible({ timeout: 8000 })
 
     await resumeTab.click()
     await expect(resumeTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByPlaceholder('将招聘 JD 粘贴到这里...')).toBeVisible({ timeout: 8000 })
 
-    await jobTab.click()
-    await expect(jobTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('heading', { name: '求职进度', exact: true })).toBeVisible({ timeout: 8000 })
+    await assistTab.click()
+    await expect(assistTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('heading', { name: '实时工作台' })).toBeVisible()
   })
 
   test('does not log uncaught errors during initial render', async ({ page }) => {
