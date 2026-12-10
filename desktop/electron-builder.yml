@@ -1,0 +1,51 @@
+appId: io.github.walnut233.interviewassistant
+productName: 实时工作台
+executableName: RealtimeWorkbench
+electronDist: node_modules/electron/dist
+asar: true
+electronLanguages:
+  - en-US
+  - zh-CN
+  - zh-TW
+directories:
+  output: ../release
+files:
+  # 顶层 *.js 全量纳入（main.js / preload.js / shortcuts.js / windowOptions.js /
+  # multiScreenBatch.js / overlayRaise.js / shortcutHealth.js / childStdoutTriggers.js），
+  # 避免新增模块时漏登记导致打包版 MODULE_NOT_FOUND。
+  - '*.js'
+  - '!*.test.js'
+  - '!**/node_modules/**'
+  - app-title.json
+  - icon.png
+  - package.json
+extraResources:
+  - from: ../.packaging/windows/python
+    to: python
+  - from: ../.packaging/windows/backend
+    to: backend
+  - from: ../frontend/dist
+    to: frontend/dist
+  - from: backend-entry.py
+    to: backend-entry.py
+  - from: ../LICENSE
+    to: LICENSE
+  - from: ../README.md
+    to: README.md
+  - from: ../.packaging/windows/runtime-requirements.txt
+    to: runtime-requirements.txt
+win:
+  target:
+    - nsis
+  icon: icon.png
+  signExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+  useZip: true
+  artifactName: RealtimeWorkbench-${version}-Setup-${arch}.${ext}

@@ -1,0 +1,322 @@
+# 固定 24.04 而不是 ubuntu-latest：GitHub 已把 latest 漂到 26.04，
+# Playwright 1.58 不支持该发行版（装浏览器直接失败），而且新镜像里
+# 没有 PulseAudio 服务，sounddevice 在 import 阶段就抛 PortAudioError，
+# 22 个测试文件直接 collection error。等 Playwright 支持 26.04 再放开。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Detect what changed ─────────────────────────────────────
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            desktop:
+              - 'desktop/**'
+              - '.github/workflows/ci.yml'
+            e2e:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
+
+  # ── Backend ──────────────────────────────────────────────
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          # faster-whisper needs large model downloads; skip in CI.
+          grep -vE '^faster-whisper' requirements.txt > requirements-ci.txt
+          pip install -r requirements-ci.txt
+          pip install pytest httpx ruff
+
+      - name: Lint — ruff
+        run: ruff check .
+
+      - name: Lint — syntax check
+        run: python -m py_compile main.py api/assist/pipeline.py api/common/router.py
+
+      - name: Run unit tests
+        # 跑整个 tests/ 目录：新增测试文件自动纳入门禁，不再依赖手写清单。
+        # 下面的排除项都是「环境限制」而不是业务失败，且只允许改本文件，
+        # 所以用 --ignore / --deselect 处理：
+        #  1) test_realistic_interview.py：手工压测脚本（无 test_* 函数），
+        #     import aiohttp（不在 requirements.txt），且需要 BASE_URL 指向
+        #     一个已启动的后端 → 真实网络/服务依赖，CI 无法满足。
+        #  2) stress_test_interview.py：同类手工压测脚本；按默认 python_files
+        #     规则本就不会被收集，显式 ignore 是为了防止将来改名后误跑。
+        #  3) test_start_launcher.py 的两个 desktop 启动用例：
+        #     - ...hides_console_when_ready 断言 subprocess.CREATE_NO_WINDOW，
+        #       该常量只在 Windows 存在，Linux 上直接 AttributeError；
+        #     - ...keeps_console_and_shows_log_on_failure 会走到
+        #       ensure_electron() → 真实执行 desktop/npm install 拉取 Electron
+        #       二进制（外网 + 大体积下载），CI 里既慢又不稳定。
+        run: |
+          python -m pytest tests -q --tb=short \
+            --ignore=tests/test_realistic_interview.py \
+            --ignore=tests/stress_test_interview.py \
+            --deselect "tests/test_start_launcher.py::test_desktop_run_hides_console_when_ready" \
+            --deselect "tests/test_start_launcher.py::test_desktop_run_keeps_console_and_shows_log_on_failure"
+
+  # ── Frontend ─────────────────────────────────────────────
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc -b --noEmit
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  # ── Desktop pure-JavaScript tests ───────────────────────────
+  # Keep the Electron main-process helpers covered even though the desktop
+  # package does not participate in the frontend build.
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        # Tests only need the Electron package to be resolvable; skipping its
+        # binary download keeps this job fast and avoids a flaky external fetch.
+        run: npm ci --ignore-scripts
+
+      - name: Run desktop unit tests
+        # 用 glob 代替硬编码清单：childStdoutTriggers / overlayRaise /
+        # shortcutHealth 等新增 *.test.js 会自动纳入门禁。
+        # 这些用例只依赖 node:test / node:assert / node:stream 等内置模块；
+        # 唯一的外部依赖 electron 在 preload.test.js 里通过 require.cache
+        # 注入桩（npm ci --ignore-scripts 已保证包可解析），不会启动 GUI。
+        run: node --test *.test.js
+
+  # ── Playwright E2E (mocked backend, no live API needed) ──
+  e2e-playwright:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright OS deps
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Build frontend (preview server needs dist/)
+        run: npm run build
+
+      - name: Run Playwright functional tests (skip @visual)
+        run: npx playwright test --config=playwright.config.mjs --grep-invert "@visual"
+        env:
+          CI: "true"
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload trace + screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: frontend/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ── End-to-end smoke (real backend boot + API contracts) ─
+  e2e-smoke:
+    needs: [changes, backend, frontend]
+    # This job builds the frontend itself, so a path-filtered frontend job
+    # being skipped must not prevent backend-only smoke coverage.  Keep the
+    # smoke test out of runs where either prerequisite actually failed.
+    if: |
+      always() &&
+      needs.changes.outputs.e2e == 'true' &&
+      needs.backend.result != 'failure' &&
+      needs.backend.result != 'cancelled' &&
+      needs.frontend.result != 'failure' &&
+      needs.frontend.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2
+
+      - name: Install backend deps
+        working-directory: backend
+        run: |
+          pip install --upgrade pip
+          grep -vE '^faster-whisper' requirements.txt > requirements-ci.txt
+          pip install -r requirements-ci.txt
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run end-to-end smoke
+        run: python scripts/e2e_test.py
+
+      - name: Upload backend log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-logs
+          path: |
+            log/
+            backend/data/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # ── Aggregate gate so PR can require a single status check ──
+  # All required jobs must succeed or be skipped via paths-filter.
+  ci-gate:
+    needs: [backend, frontend, desktop, e2e-playwright, e2e-smoke]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check all required jobs succeeded or were skipped
+        run: |
+          ok=true
+          for r in "${{ needs.backend.result }}" \
+                   "${{ needs.frontend.result }}" \
+                   "${{ needs.desktop.result }}" \
+                   "${{ needs.e2e-playwright.result }}" \
+                   "${{ needs.e2e-smoke.result }}"; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "Job result: $r"; ok=false ;;
+            esac
+          done
+          $ok || { echo "One or more required jobs failed"; exit 1; }
+          echo "All required jobs passed (or were skipped)."

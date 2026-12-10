@@ -1,0 +1,49 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  hideWindow: () => ipcRenderer.invoke('hide-window'),
+  minimizeWindow: () => ipcRenderer.invoke('minimize-window'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('toggle-maximize-window'),
+  onWindowMaximized: (listener) => {
+    const wrapped = (_event, maximized) => listener(maximized);
+    ipcRenderer.on('window-maximized', wrapped);
+    return () => ipcRenderer.removeListener('window-maximized', wrapped);
+  },
+  quitApp: () => ipcRenderer.invoke('quit-app'),
+  showWindow: () => ipcRenderer.invoke('show-window'),
+  getShortcuts: () => ipcRenderer.invoke('get-shortcuts'),
+  updateShortcuts: (shortcuts) => ipcRenderer.invoke('update-shortcuts', shortcuts),
+  resetShortcuts: () => ipcRenderer.invoke('reset-shortcuts'),
+  toggleAlwaysOnTop: () => ipcRenderer.invoke('toggle-always-on-top'),
+  toggleContentProtection: () => ipcRenderer.invoke('toggle-content-protection'),
+  getWindowState: () => ipcRenderer.invoke('get-window-state'),
+  syncOverlayWindow: (payload) => ipcRenderer.invoke('sync-overlay-window', payload),
+  setOverlayWorkspaceMode: (active) => ipcRenderer.invoke('set-overlay-workspace-mode', active),
+  setShortcutsSuspended: (on) => ipcRenderer.invoke('set-shortcuts-suspended', on),
+  destroyOverlay: () => ipcRenderer.invoke('destroy-overlay'),
+  moveOverlayWindow: (dx, dy) => ipcRenderer.invoke('move-overlay-window', dx, dy),
+  getOverlayState: () => ipcRenderer.invoke('get-overlay-state'),
+  onOverlayState: (listener) => {
+    const wrapped = (_event, payload) => listener(payload);
+    ipcRenderer.on('overlay-state', wrapped);
+    return () => ipcRenderer.removeListener('overlay-state', wrapped);
+  },
+  onShortcuts: (listener) => {
+    const wrapped = (_event, payload) => listener(payload);
+    ipcRenderer.on('shortcuts-state', wrapped);
+    return () => ipcRenderer.removeListener('shortcuts-state', wrapped);
+  },
+  onDesktopToast: (listener) => {
+    const wrapped = (_event, payload) => listener(payload);
+    ipcRenderer.on('desktop-toast', wrapped);
+    return () => ipcRenderer.removeListener('desktop-toast', wrapped);
+  },
+  onConfigUpdated: (listener) => {
+    const wrapped = (_event, payload) => listener(payload);
+    ipcRenderer.on('config-updated', wrapped);
+    return () => ipcRenderer.removeListener('config-updated', wrapped);
+  },
+  removeOverlayStateListener: (listener) => {
+    if (listener) ipcRenderer.removeListener('overlay-state', listener);
+  },
+});

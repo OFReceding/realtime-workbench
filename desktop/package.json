@@ -1,0 +1,19 @@
+{
+  "name": "interview-assistant-desktop",
+  "version": "1.0.3",
+  "description": "实时会议、面试与笔试统一工作台 - Electron 桌面端",
+  "appDisplayName": "实时工作台",
+  "main": "main.js",
+  "author": "walnut233",
+  "license": "CC-BY-NC-4.0",
+  "scripts": {
+    "test": "node --test",
+    "start": "electron .",
+    "package:win": "node ../scripts/build-windows.cjs",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^41.3.0",
+    "electron-builder": "26.18.0"
+  }
+}

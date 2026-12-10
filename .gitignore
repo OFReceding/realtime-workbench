@@ -1,0 +1,126 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+.pytest_cache/
+.pytest_tmp*/
+.coverage
+htmlcov/
+*.cover
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.npm
+.yarn-integrity
+
+# Config & secrets (do not commit)
+backend/config.json
+backend/config.json.bak*
+backend/user_config.json
+.env
+.env.*
+.env.local
+*.local
+*.python-version
+
+# SQLite database（统一 backend/data/；根目录旧库可手动删除）
+backend/data/*.db
+backend/data/*.db-wal
+backend/data/*.db-shm
+# 用户上传的简历原件
+backend/data/resume_uploads/
+backend/knowledge.db
+backend/knowledge.db-shm
+backend/knowledge.db-wal
+backend/job_tracker.db
+backend/job_tracker.db-shm
+backend/job_tracker.db-wal
+
+# Review 面试复盘数据库（包含真实面试记录，不提交）
+backend/data/review.db
+backend/data/review.db-wal
+backend/data/review.db-shm
+
+# Knowledge Base（用户上传的笔记/文件 + FTS 索引 + OCR/Vision 缓存）
+backend/data/kb/
+backend/data/kb.sqlite
+backend/data/kb.sqlite-*
+backend/data/kb_cache/
+
+# Whisper / model cache
+*.bin
+*.pt
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*~
+Desktop.ini
+
+# IDE / editor
+.vscode/
+.idea/
+*.iml
+*.sublime-*
+
+# 本地 AI/agent 工作目录（含个人笔记，不提交）
+.workbuddy/
+.zcode/
+
+# Logs (contain transcription/answer data, sensitive)
+log/
+
+# Cache & temp
+.cache/
+*.log
+tmp/
+temp/
+*.tmp
+*.bak
+*.backup
+
+# Screenshots (generated, large binary)
+/docs/superpowers/**
+docs/screenshots/review/
+docs/screenshots/assist-demo.gif
+docs/screenshots/assist-demo-poster.png
+docs/screenshots/assist-demo.webm
+docs/screenshots/knowledge-map.png
+docs/screenshots/resume-optimizer.png
+frontend/output/
+output/
+frontend/public/avatars/generated/
+# 视觉基线只保留 darwin/linux（CI 与 mac 本地各一份）；Windows 本地跑出的
+# win32 基线字体渲染差异大，提交进来只会互相打架。
+frontend/e2e/__screenshots__/**/*-win32.png
+frontend/e2e/__screenshots__/
+
+# Playwright
+.playwright-cli/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.playwright-cli/
+frontend/blob-report/
+frontend/.last-run.json
+
+CODE_REVIEW.md
+.omx/
+
+# quick-start 安装标记（首次装完依赖后写入，之后启动跳过 pip/npm）
+.quickstart-install.json
+
+# Windows packaging output and download cache
+release/
+.packaging/
+desktop/.cache/
+.codegraph/
+
+# 个人面试复盘（含公司、面试官、原题与逐题作答），只留本地
+docs/面试复盘-*.md
