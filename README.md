@@ -106,6 +106,20 @@ docs/        文档和截图
 
 屏幕共享内容保护使用 Electron 的 `setContentProtection`。不同平台和共享软件的实现方式不同，实际效果应以当前环境测试为准。
 
+## 上游项目与署名
+
+本项目基于 [powAu3/interview-assistant](https://github.com/powAu3/interview-assistant) 开发，原项目版权归 AI Interview Assistant Contributors 所有。
+
+上游项目使用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 许可协议。本项目保留原许可证，并对界面和交互流程进行了明显修改，包括：
+
+- 将面试、会议和题目处理整合为统一的实时工作台。
+- 增加豆包 ASR 2.0 双向流式字幕、临时结果修正和最终定稿。
+- 重构逐段任务、智能回答、自定义提示词和对话历史。
+- 重整悬浮窗、截图提问、设置中心、知识库和界面主题。
+- 清理已不再适用的旧页面、旧设置和过期端到端测试。
+
+上述署名不代表原项目作者认可或背书本项目的使用方式。
+
 ## 开源协议
 
 本项目使用 [CC BY-NC 4.0](LICENSE) 许可协议。

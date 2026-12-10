@@ -1,0 +1,23 @@
+Realtime Workbench
+==================
+
+This work is based on:
+
+  powAu3/interview-assistant
+  https://github.com/powAu3/interview-assistant
+
+Original copyright:
+
+  Copyright (c) 2026 AI Interview Assistant Contributors
+
+Original and modified work license:
+
+  Creative Commons Attribution-NonCommercial 4.0 International
+  https://creativecommons.org/licenses/by-nc/4.0/
+
+Changes include the unified realtime workbench, bidirectional Doubao ASR
+captions, per-segment tasks, smart answering modes, conversation history,
+overlay workspace, settings restructuring, terminology cleanup, and removal
+of obsolete interface and test scenarios.
+
+The upstream authors do not endorse this modified project.
